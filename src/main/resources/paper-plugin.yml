@@ -1,0 +1,13 @@
+name: Nettachment
+version: '${version}'
+
+main: cd.arnett.nettachment.Nettachment
+api-version: '26.3'
+load: POSTWORLD
+
+dependencies:
+  server:
+    CustomItemsAPI:
+      load: BEFORE
+    Caddamands:
+      load: BEFORE
