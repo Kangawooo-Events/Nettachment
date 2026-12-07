@@ -1,2 +1,3 @@
 cable:
   length: 4
+  partial-attachment-force-load-ticks: 50

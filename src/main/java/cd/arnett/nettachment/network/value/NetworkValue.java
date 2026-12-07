@@ -1,12 +1,16 @@
 package cd.arnett.nettachment.network.value;
 
+import cd.arnett.nettachment.network.node.Node;
 import org.bukkit.NamespacedKey;
+import org.bukkit.configuration.serialization.ConfigurationSerializable;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.Map;
 
-public abstract class NetworkValue<T> {
+public class NetworkValue<T> implements ConfigurationSerializable {
 
     //region Properties
 
@@ -28,7 +32,6 @@ public abstract class NetworkValue<T> {
                         -  Constructor  -
     =================================================================================================*/
 
-
     public NetworkValue(T value, NamespacedKey valueIdentifier)
     {
         this.value = value;
@@ -46,14 +49,6 @@ public abstract class NetworkValue<T> {
                         -  Methods  -
     =================================================================================================*/
 
-    /**
-     * Totals multiple network value parts into a single one
-     * @param parts Each part of the total (including this)
-     * @return total
-     */
-    public abstract T total(ArrayList<NetworkValue<?>> parts);
-
-
     public T getValue() {
         return value;
     }
@@ -62,6 +57,31 @@ public abstract class NetworkValue<T> {
         this.value = value;
     }
 
+    //endregion
+
+
+    //region Save/Load
+
+    /*=================================================================================================
+                        -  Save/Load  -
+    =================================================================================================*/
+
+    @Override
+    public @NotNull Map<String, Object> serialize() {
+        return Map.of(
+                "type", valueIdentifier.toString(),
+                "value", value
+        );
+    }
+
+
+    public static <T> NetworkValue<T> deserialize(Map<String, Object> serialized)
+    {
+        return new NetworkValue<T>(
+                (T)serialized.get("value"),
+                NamespacedKey.fromString((String)serialized.get("type"))
+        );
+    }
 
     //endregion
 

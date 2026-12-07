@@ -26,6 +26,7 @@ public class Network {
     public void merge(Network networkB) {
         networkB.nodes.forEach(this::addNode);
         networkB.nodes.clear();
+        notifyOscillation();
     }
 
     /**
@@ -44,7 +45,7 @@ public class Network {
     {
         nodes.add(node);
         node.setNetworkID(networkID);
-
+        notifyOscillation();
         return this;
     }
 
@@ -56,7 +57,7 @@ public class Network {
     {
         nodes.remove(node);
         node.setNetworkID(null);
-
+        notifyOscillation();
         return this;
     }
 
@@ -75,15 +76,16 @@ public class Network {
      * @param identifier key to network value type to total
      * @return total
      */
-    public <T> T total(NamespacedKey identifier)
+    public List<NetworkValue<?>> getValues(NamespacedKey identifier)
     {
-        var collection = networkValues.get(identifier);
+        return networkValues.get(identifier);
+    }
 
-        //does not contain value
-        if(collection == null)
-            return null;
-
-        return (T) collection.getFirst().total(collection);
+    void notifyOscillation()
+    {
+        nodes.forEach(node -> {
+            node.onNetworkOscillate(this);
+        });
     }
 
 }

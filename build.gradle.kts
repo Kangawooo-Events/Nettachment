@@ -1,6 +1,7 @@
 plugins {
     id("java-library")
     id("maven-publish")
+    id("com.gradleup.shadow") version "8.3.0"
     id("xyz.jpenilla.run-paper") version "2.3.1"
 }
 
@@ -19,6 +20,7 @@ dependencies {
     compileOnly("io.papermc.paper:paper-api:26.3.build.+")
     compileOnly("com.github.Kangawooo-Events:Caddamands:v3.A.10")
     compileOnly("cd.arnett:customitemsapi:5.A.3")
+    implementation("com.jeff-media:MorePersistentDataTypes:2.4.0")
 }
 
 java {

@@ -1,28 +1,35 @@
 package cd.arnett.nettachment.items.interaction;
 
-import arnett.customItemsAPI.Helpers.DisplayHelper;
 import arnett.customItemsAPI.items.modules.callbacks.annotations.ItemEvent;
+import arnett.customItemsAPI.items.modules.callbacks.annotations.OnInteractionBroken;
 import arnett.customItemsAPI.items.modules.callbacks.annotations.OnInteractionPlaced;
 import cd.arnett.nettachment.Nettachment;
+import cd.arnett.nettachment.config.NTConfig;
 import cd.arnett.nettachment.items.AttachablePlacementModule;
+import cd.arnett.nettachment.items.PDCListHelper;
 import cd.arnett.nettachment.items.cable.CableLibrary;
-import cd.arnett.nettachment.network.NetworkManager;
+import cd.arnett.nettachment.items.cable.CablePartialAttachmentManager;
+import cd.arnett.nettachment.network.Network;
 import cd.arnett.nettachment.network.node.Node;
 import cd.arnett.nettachment.network.node.placeable.interaction.InteractionPlaceableNode;
-import org.bukkit.Bukkit;
+import cd.arnett.nettachment.network.value.NetworkValue;
+import org.bukkit.NamespacedKey;
+import org.bukkit.entity.Entity;
 import org.bukkit.entity.Interaction;
 import org.bukkit.entity.Player;
-import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
+import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.Vector;
 
+import java.util.HashMap;
+import java.util.Objects;
 import java.util.UUID;
 
 public interface AttachableInteractionPlacementModule extends AttachablePlacementModule {
 
-
+    static CableLibrary cableLib = new CableLibrary();
 
     //region Properties
 
@@ -33,10 +40,16 @@ public interface AttachableInteractionPlacementModule extends AttachablePlacemen
     /**
      * @return Offset for where the cable attaches to
      */
-    default Vector cableHookOffset()
+    default Vector cableHookOffset(Interaction interaction)
     {
-        return new Vector(0, 0, 0);
+        return new Vector(0, .5, 0);
     }
+
+    /**
+     * @return Network values this node should provide to the network (does nothing if useNetwork is false)
+     */
+    HashMap<NamespacedKey, NetworkValue<?>> networkValues();
+
 
 
     //endregion
@@ -50,105 +63,64 @@ public interface AttachableInteractionPlacementModule extends AttachablePlacemen
     /**
      * @return A node to represent this and to be stored in the NetworkManager
      */
-    default Node generateNode(Interaction interaction)
+    default Node generateNode(UUID interactionID)
     {
-        return new InteractionPlaceableNode(interaction);
+        return new InteractionPlaceableNode(networkValues(), interactionID);
     }
 
     /**
      * @return The node belonging to this placement stored in the NetworkManager.
      * Create the node first if not present
      */
-    default Node getNode(Interaction interaction)
+    default Node getNode(UUID interactionID)
     {
-        UUID id = interaction.getUniqueId();
-        var node = Nettachment.networkManager.getNode(id);
+        var node = Nettachment.networkManager.getNode(interactionID);
 
         //create if not present
         if(node == null)
-            node = generateNode(interaction);
+            node = generateNode(interactionID);
 
         return node;
     }
 
-    //endregion
 
-
-    //region Cable Management
+    //region Overloads
 
     /*=================================================================================================
-                        -  Cable Management  -
+                        -  Overloads  -
     =================================================================================================*/
 
 
     /**
-     * Attach one side of a cable item to an interaction
+     * @return The node belonging to this placement stored in the NetworkManager.
+     * Create the node first if not present
      */
-    default void attach(ItemStack cable, Player attacher, Interaction interaction)
+    default Node getNode(Entity entity)
     {
-        //update visuals
-        new CableLibrary().showAttachment(cable);
-        DisplayHelper.setGlowForPlayer(attacher, interaction, true, "RED");
+        if(!(entity instanceof Interaction interaction))
+            return null;
 
-        //todo create display
-
-        //mark the cable as being attached
-        new CableLibrary().showAttachment(cable);
-        cable.editPersistentDataContainer(pdc -> {
-            pdc.set(
-                    AttachablePlacementModule.attachmentIDKey,
-                    PersistentDataType.STRING,
-                    interaction.getUniqueId().toString()
-            );
-        });
+        return getNode(interaction.getUniqueId());
     }
 
     /**
-     * determines whether the cable is attached on one side to an interaction
+     * @return The network the node belonging to this placement belongs to.
+     * Creates the node first if not present, NULL if not part of a network
      */
-    default boolean isAttached(ItemStack cable)
+    default Network getNetwork(Entity entity)
     {
-        return cable.getPersistentDataContainer().has(AttachablePlacementModule.attachmentIDKey);
+        if(!(entity instanceof Interaction interaction))
+            return null;
+
+        return getNode(interaction).getNetwork();
     }
 
-
-    /**
-     * determines whether the cable is attached on one side to an interaction
-     */
-    default void completeAttachment(ItemStack cable, Player attacher, Interaction interaction1, Interaction interaction2)
-    {
-        var node1 = getNode(interaction1);
-        var node2 = getNode(interaction2);
-
-        if(Nettachment.networkManager.areDirectlyConnected(node1, node2))
-            return;
-
-        //mark the cable as no longer being attached
-        new CableLibrary().hideAttachment(cable);
-        DisplayHelper.setGlowForPlayer(attacher, interaction1, true, "GREEN");
-        DisplayHelper.setGlowForPlayer(attacher, interaction2, true, "GREEN");
-
-        //do the connection logic
-        Nettachment.networkManager.connect(node1, node2);
-        cable.editPersistentDataContainer(pdc -> pdc.remove(AttachableInteractionPlacementModule.attachmentIDKey));
-        onConnection(interaction1, interaction2);
-    }
-
-    /**
-     * @return The attachment interaction entity saved to the cable
-     */
-    default Interaction getAttachedInteraction(ItemStack cable)
-    {
-        String id = cable.getPersistentDataContainer().get(AttachablePlacementModule.attachmentIDKey, PersistentDataType.STRING);
-
-        if(id != null && Bukkit.getEntity(UUID.fromString(id)) instanceof Interaction interaction)
-            return interaction;
-
-        return null;
-    }
 
 
     //endregion
+
+    //endregion
+
 
 
     //region Events
@@ -159,9 +131,18 @@ public interface AttachableInteractionPlacementModule extends AttachablePlacemen
 
 
     /**
-     * Called once a connection from one attachable is made to another
+     * Called once a connection from one attachable is made to another, called for both attachable connected.
+     * @param thisInteraction the interaction which belongs to this library
+     * @param otherInteraction other interaction attachable
      */
-    default void onConnection(Interaction interaction1, Interaction interaction2){}
+    default void onConnection(Interaction thisInteraction, Interaction otherInteraction){}
+
+    /**
+     * Called once the network this attachment belongs to oscillates in size.
+     * @param thisInteraction the interaction which belongs to this library
+     * @param network network this interaction belongs to
+     */
+    default void onNetworkOscillates(Interaction thisInteraction, Network network){}
 
 
     @OnInteractionPlaced
@@ -173,38 +154,82 @@ public interface AttachableInteractionPlacementModule extends AttachablePlacemen
     @ItemEvent("interaction")
     default void checkConnectionInteraction(PlayerInteractAtEntityEvent e)
     {
+        System.out.println("INTERACTING WITH THINGO");
         //if this was called then the interaction entity was interacted with
         Interaction interaction = (Interaction)e.getRightClicked();
 
         //check if holding item is cable
-        var cableLib = new CableLibrary();
         ItemStack cableItem = e.getPlayer().getInventory().getItem(e.getHand());
         if(cableLib.isItem(cableItem))
         {
-            if(isAttached(cableItem))
+            if(cableLib.isAttached(cableItem))
             {
-                var other = getAttachedInteraction(cableItem);
+                var other = cableLib.getAttachedInteraction(cableItem);
 
                 if(other == interaction)
                     return;
 
                 //completing attachment
-                completeAttachment(cableItem, e.getPlayer(), interaction, other);
+                cableLib.completeAttachment(cableItem, e.getPlayer(), interaction, other);
             }
             else {
                 //creating new attachment
-                attach(cableItem, e.getPlayer(), interaction);
+                CablePartialAttachmentManager.startPartialAttachment(
+                        e.getPlayer(),
+                        cableItem,
+                        interaction,
+                        NTConfig.cableForceLoadTime
+                );
             }
         }
     }
 
-    @ItemEvent("breaking")
-    default void onNodeBroken(EntityDamageByEntityEvent e) {
-        Interaction broken = (Interaction) e.getEntity();
+    @OnInteractionBroken
+    default void onNodeBroken(Interaction broken) {
 
         //disconnect the node
         Nettachment.networkManager.disconnect(getNode(broken));
 
+        CablePartialAttachmentManager.stopPartialAttachment(broken.getUniqueId());
+
+        //remove displays and update entities
+        cableLib.removeAttachmentDisplays(broken);
+    }
+
+
+    /**
+     * Called once an interaction placeable loads. Removed deletion marked attachment from pdc
+     * @param e the Entities Load event
+     * @param entity the Interaction entity
+     */
+    @ItemEvent("entity")
+    default void onNodeLoad(EntitiesLoadEvent e, Entity entity) {
+        UUID id = entity.getUniqueId();
+        if(Nettachment.saveLoadManager.markedPDCNodeConnectionRemoval.containsKey(id))
+        {
+            UUID other = Nettachment.saveLoadManager.markedPDCNodeConnectionRemoval.get(id);
+            var pdc = entity.getPersistentDataContainer();
+            PDCListHelper.removeFromPDCList(
+                    pdc,
+                    CableLibrary.attachedInteractionEntitiesKey,
+                    PersistentDataType.LIST.strings(),
+                    other.toString()
+            );
+
+            //remove null cables
+            PDCListHelper.editPDCList(
+                    pdc,
+                    CableLibrary.attachedInteractionEntitiesKey,
+                    PersistentDataType.LIST.strings(),
+                    (list) -> list.removeIf(Objects::isNull)
+            );
+            Nettachment.saveLoadManager.markedPDCNodeConnectionRemoval.remove(id);
+        }
+        if(Nettachment.saveLoadManager.attachableNeedingNetworkUpdate.contains(id))
+        {
+            onNetworkOscillates((Interaction) entity, getNetwork(entity));
+            Nettachment.saveLoadManager.attachableNeedingNetworkUpdate.remove(id);
+        }
     }
 
     //endregion

@@ -1,15 +1,19 @@
 package cd.arnett.nettachment.network;
 
 import cd.arnett.nettachment.network.node.Node;
+import cd.arnett.nettachment.network.node.placeable.interaction.InteractionPlaceableNode;
 import com.google.common.graph.GraphBuilder;
 import com.google.common.graph.MutableGraph;
 import com.google.common.graph.Traverser;
+import org.bukkit.Bukkit;
+import org.bukkit.configuration.serialization.ConfigurationSerializable;
+import org.bukkit.entity.Entity;
+import org.bukkit.entity.Interaction;
+import org.jetbrains.annotations.NotNull;
 
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.UUID;
+import java.util.*;
 
-public class NetworkManager {
+public class NetworkManager implements ConfigurationSerializable {
 
     private final MutableGraph<Node> connections = GraphBuilder.undirected().build();
     private final HashMap<UUID, Network> networks = new HashMap<>();
@@ -81,6 +85,12 @@ public class NetworkManager {
      */
     public void disconnect(Node nodeA, Node nodeB)
     {
+        //if nodes aren't available to disconnect do nothing
+        if(!connections.nodes().contains(nodeA) || !connections.nodes().contains(nodeB))
+        {
+            return;
+        }
+
         connections.removeEdge(nodeA, nodeB);
 
         var oldNetwork = getNetwork(nodeB);
@@ -136,17 +146,23 @@ public class NetworkManager {
      */
     public void disconnect(Node node)
     {
-        if(!connections.nodes().contains(node))
+        if(node == null)
             return;
+        else if(!connections.nodes().contains(node))
+        {
+            nodes.remove(node.getID());
+            return;
+        }
 
         var edges = connections.incidentEdges(node);
 
         //remove each edge from this node
-        edges.forEach(pair -> {
+        new HashSet<>(edges).forEach(pair -> {
             disconnect(pair.nodeU(), pair.nodeV());
         });
 
         connections.removeNode(node);
+        nodes.remove(node.getID());
     }
 
     /**
@@ -214,5 +230,51 @@ public class NetworkManager {
 
     //endregion
 
+    //region Save/Load
+
+    /*=================================================================================================
+                        -  Save/Load  -
+    =================================================================================================*/
+
+    @Override
+    public @NotNull Map<String, Object> serialize() {
+        return Map.of(
+                "nodes", nodes.values().stream().toList(),
+                "edges", connections.edges().stream().map(edge -> List.of(edge.nodeU(), edge.nodeV())).toList()
+        );
+    }
+
+    public static NetworkManager deserialize(Map<String, Object> serialized)
+    {
+        System.out.println("desearlizing nodes");
+
+        List<Node> nodes = (List<Node>) serialized.get("nodes");
+        List<List<Node>> edges = (List<List<Node>>) serialized.get("edges");
+        var manager = new NetworkManager();
+
+        System.out.println(nodes.size());
+        //add nodes to graph
+        nodes.stream().filter(Objects::nonNull).toList().forEach(node -> {
+            manager.saveNode(node);
+            System.out.println("addonmg mpde");
+        });
+
+        //add edges to graph
+        edges.forEach(edge -> {
+            Node n1 = edge.get(0);
+            Node n2 = edge.get(1);
+
+            if(n1 != null && n2 != null)
+            {
+                System.out.println("addonmg edge");
+                manager.connect(n1, n2);
+            }
+        });
+
+        return manager;
+    }
+
+
+    //endregion
 
 }
