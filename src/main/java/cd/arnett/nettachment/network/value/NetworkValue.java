@@ -1,14 +1,10 @@
 package cd.arnett.nettachment.network.value;
 
-import cd.arnett.nettachment.network.node.Node;
 import org.bukkit.NamespacedKey;
 import org.bukkit.configuration.serialization.ConfigurationSerializable;
 import org.jetbrains.annotations.NotNull;
 
-import java.util.ArrayList;
-import java.util.Collection;
-import java.util.List;
-import java.util.Map;
+import java.util.*;
 
 public class NetworkValue<T> implements ConfigurationSerializable {
 
@@ -19,8 +15,7 @@ public class NetworkValue<T> implements ConfigurationSerializable {
     =================================================================================================*/
 
     T value;
-
-    final NamespacedKey valueIdentifier;
+    final UUID placeableID;
 
     //endregion
 
@@ -32,10 +27,10 @@ public class NetworkValue<T> implements ConfigurationSerializable {
                         -  Constructor  -
     =================================================================================================*/
 
-    public NetworkValue(T value, NamespacedKey valueIdentifier)
+    public NetworkValue(T value, UUID placeableID)
     {
         this.value = value;
-        this.valueIdentifier = valueIdentifier;
+        this.placeableID = placeableID;
     }
 
 
@@ -69,8 +64,8 @@ public class NetworkValue<T> implements ConfigurationSerializable {
     @Override
     public @NotNull Map<String, Object> serialize() {
         return Map.of(
-                "type", valueIdentifier.toString(),
-                "value", value
+                "value", value,
+                "id", placeableID
         );
     }
 
@@ -79,7 +74,7 @@ public class NetworkValue<T> implements ConfigurationSerializable {
     {
         return new NetworkValue<T>(
                 (T)serialized.get("value"),
-                NamespacedKey.fromString((String)serialized.get("type"))
+                UUID.fromString((String) serialized.get("id"))
         );
     }
 

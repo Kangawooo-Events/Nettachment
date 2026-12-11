@@ -35,6 +35,11 @@ public abstract class Node implements ConfigurationSerializable {
     public abstract void onNetworkOscillate(Network network);
 
     /**
+     * Called to notify this node has been removed from its network and not placed into a new one
+     */
+    public abstract void onNetworkRemoval(Network network);
+
+    /**
      * @return The ID of the network this node belongs to
      */
     public UUID getNetworkID()

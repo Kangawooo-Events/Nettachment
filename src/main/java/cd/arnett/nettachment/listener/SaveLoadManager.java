@@ -22,6 +22,7 @@ public class SaveLoadManager implements Listener, ConfigurationSerializable {
 
     HashSet<UUID> entitiesMarkedRemoval = new HashSet<>();
     public HashSet<UUID> attachableNeedingNetworkUpdate = new HashSet<>();
+    public HashSet<UUID> attachableUndergoneNetworkRemoval = new HashSet<>();
     public HashMap<UUID, UUID> markedPDCNodeConnectionRemoval = new HashMap<>();
     public HashMap<UUID, UUID> markedPDCNodeConnectionAttachment = new HashMap<>();
 
@@ -55,6 +56,24 @@ public class SaveLoadManager implements Listener, ConfigurationSerializable {
         attachableNeedingNetworkUpdate.add(id);
     }
 
+    public void ensureNetworkRemoval(UUID id)
+    {
+        var entity = Bukkit.getEntity(id);
+        if(entity != null)
+        {
+            if(entity instanceof Interaction interaction)
+            {
+                if(ItemManager.getLibrary(entity) instanceof AttachableInteractionPlacementModule attachment)
+                {
+                    attachment.onNetworkRemoval(interaction, attachment.getNode(interaction).getNetwork());
+                }
+            }
+            return;
+        }
+
+        attachableUndergoneNetworkRemoval.add(id);
+    }
+
     public boolean isDeletionMarked(UUID id)
     {
         return entitiesMarkedRemoval.contains(id);
@@ -83,6 +102,7 @@ public class SaveLoadManager implements Listener, ConfigurationSerializable {
         return Map.of(
                 "deletion-marked", entitiesMarkedRemoval.stream().map(UUID::toString).toList(),
                 "update-marked", attachableNeedingNetworkUpdate.stream().map(UUID::toString).toList(),
+                "removal-marked", attachableUndergoneNetworkRemoval.stream().map(UUID::toString).toList(),
                 "connection-removal-marked", markedPDCNodeConnectionRemoval.entrySet().stream().map(entry ->
                     Map.entry(entry.getKey().toString(), entry.getValue().toString())
                 ).collect(Collectors.toMap(
@@ -104,6 +124,7 @@ public class SaveLoadManager implements Listener, ConfigurationSerializable {
 
         manager.entitiesMarkedRemoval = new HashSet<>(((List<String>)map.get("deletion-marked")).stream().map(UUID::fromString).toList());
         manager.attachableNeedingNetworkUpdate = new HashSet<>(((List<String>)map.get("update-marked")).stream().map(UUID::fromString).toList());
+        manager.attachableUndergoneNetworkRemoval = new HashSet<>(((List<String>)map.get("removal-marked")).stream().map(UUID::fromString).toList());
         manager.markedPDCNodeConnectionRemoval = new HashMap<>(
                 ((Map<String,String>)map.get("connection-removal-marked")).entrySet().stream().map(entry ->
                     Map.entry(

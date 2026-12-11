@@ -24,6 +24,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.util.Vector;
 
 import java.util.HashMap;
+import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
@@ -48,7 +49,7 @@ public interface AttachableInteractionPlacementModule extends AttachablePlacemen
     /**
      * @return Network values this node should provide to the network (does nothing if useNetwork is false)
      */
-    HashMap<NamespacedKey, NetworkValue<?>> networkValues();
+    HashMap<NamespacedKey, NetworkValue<?>> initNetworkValues(UUID interactionID);
 
 
 
@@ -65,7 +66,7 @@ public interface AttachableInteractionPlacementModule extends AttachablePlacemen
      */
     default Node generateNode(UUID interactionID)
     {
-        return new InteractionPlaceableNode(networkValues(), interactionID);
+        return new InteractionPlaceableNode(initNetworkValues(interactionID), interactionID);
     }
 
     /**
@@ -81,6 +82,39 @@ public interface AttachableInteractionPlacementModule extends AttachablePlacemen
             node = generateNode(interactionID);
 
         return node;
+    }
+
+    /**
+     * @return The network values belonging to this.
+     * Create the node first if not present
+     */
+    default HashMap<NamespacedKey, NetworkValue<?>> getPlacementsNetworkValues(UUID interactionID)
+    {
+        var node = Nettachment.networkManager.getNode(interactionID);
+
+        //create if not present
+        if(node == null)
+            node = generateNode(interactionID);
+
+        return node.getNetworkValues();
+    }
+
+    /**
+     * @return The network the node belonging to this placement belongs to.
+     * Creates the node first if not present, NULL if not part of a network
+     */
+    default Network getNetwork(UUID interactionID)
+    {
+        return getNode(interactionID).getNetwork();
+    }
+
+    /**
+     * @return The node belonging to this placement stored in the NetworkManager.
+     * Create the node first if not present
+     */
+    default List<NetworkValue<?>> getNetworksNetworkValues(NamespacedKey key, UUID interactionID)
+    {
+        return getNetwork(interactionID).getValues(key);
     }
 
 
@@ -132,17 +166,24 @@ public interface AttachableInteractionPlacementModule extends AttachablePlacemen
 
     /**
      * Called once a connection from one attachable is made to another, called for both attachable connected.
-     * @param thisInteraction the interaction which belongs to this library
+     * @param interaction the interaction which belongs to this library
      * @param otherInteraction other interaction attachable
      */
-    default void onConnection(Interaction thisInteraction, Interaction otherInteraction){}
+    default void onConnection(Interaction interaction, Interaction otherInteraction){}
 
     /**
      * Called once the network this attachment belongs to oscillates in size.
-     * @param thisInteraction the interaction which belongs to this library
+     * @param interaction the interaction which belongs to this library
      * @param network network this interaction belongs to
      */
-    default void onNetworkOscillates(Interaction thisInteraction, Network network){}
+    default void onNetworkOscillates(Interaction interaction, Network network){}
+
+    /**
+     * Called once the network this attachment belongs to removes this node.
+     * @param interaction the interaction which belongs to this library
+     * @param network network this interaction used to belong to
+     */
+    default void onNetworkRemoval(Interaction interaction, Network network){}
 
 
     @OnInteractionPlaced
@@ -229,6 +270,11 @@ public interface AttachableInteractionPlacementModule extends AttachablePlacemen
         {
             onNetworkOscillates((Interaction) entity, getNetwork(entity));
             Nettachment.saveLoadManager.attachableNeedingNetworkUpdate.remove(id);
+        }
+        if(Nettachment.saveLoadManager.attachableUndergoneNetworkRemoval.contains(id))
+        {
+            onNetworkRemoval((Interaction) entity, getNetwork(entity));
+            Nettachment.saveLoadManager.attachableUndergoneNetworkRemoval.remove(id);
         }
     }
 

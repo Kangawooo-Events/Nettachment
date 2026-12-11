@@ -24,7 +24,7 @@ public class Network {
      * @param networkB other network
      */
     public void merge(Network networkB) {
-        networkB.nodes.forEach(this::addNode);
+        networkB.nodes.forEach(this::addNodeSilently);
         networkB.nodes.clear();
         notifyOscillation();
     }
@@ -43,9 +43,25 @@ public class Network {
      */
     public Network addNode(Node node)
     {
+        Network net = addNodeSilently(node);
+        notifyOscillation();
+        return net;
+    }
+
+    /**
+     * adds a node to this network without notifying of oscillation
+     * @param node
+     */
+    public Network addNodeSilently(Node node)
+    {
         nodes.add(node);
         node.setNetworkID(networkID);
-        notifyOscillation();
+
+        //add network values
+        node.getNetworkValues().forEach((key, value) -> {
+            networkValues.computeIfAbsent(key, (k) -> new ArrayList<>()).add(value);
+        });
+
         return this;
     }
 
@@ -55,9 +71,29 @@ public class Network {
      */
     public Network removeNode(Node node)
     {
+        Network net = removeNodeSilently(node);
+        node.onNetworkRemoval(this);
+        notifyOscillation();
+        return net;
+    }
+
+    /**
+     * removes a node from this network without triggering the oscillation
+     * @param node
+     */
+    public Network removeNodeSilently(Node node)
+    {
         nodes.remove(node);
         node.setNetworkID(null);
-        notifyOscillation();
+
+        //remove network values
+        node.getNetworkValues().forEach((key, value)  -> {
+            var values = networkValues.get(key);
+            if (values != null) {
+                values.remove(value);
+            }
+        });
+
         return this;
     }
 
@@ -81,6 +117,11 @@ public class Network {
         return networkValues.get(identifier);
     }
 
+    public HashMap<NamespacedKey, ArrayList<NetworkValue<?>>> getAllValues()
+    {
+        return new HashMap<>(networkValues);
+    }
+
     void notifyOscillation()
     {
         nodes.forEach(node -> {
@@ -88,4 +129,7 @@ public class Network {
         });
     }
 
+    public UUID getNetworkID() {
+        return networkID;
+    }
 }

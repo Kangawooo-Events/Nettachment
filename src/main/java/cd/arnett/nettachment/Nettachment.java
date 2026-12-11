@@ -4,6 +4,7 @@ import arnett.customItemsAPI.ItemManager;
 import cd.arnett.nettachment.config.NTConfig;
 import cd.arnett.nettachment.items.cable.CableLibrary;
 import cd.arnett.nettachment.items.cable.CablePartialAttachmentManager;
+import cd.arnett.nettachment.items.debug.NetworkDebuggerLib;
 import cd.arnett.nettachment.listener.SaveLoadManager;
 import cd.arnett.nettachment.network.NetworkManager;
 import cd.arnett.nettachment.network.node.placeable.interaction.InteractionPlaceableNode;
@@ -38,8 +39,9 @@ public final class Nettachment extends JavaPlugin {
         singleton = this;
 
         ItemManager.registerItem(this, new CableLibrary());
+        ItemManager.registerItem(this, new NetworkDebuggerLib());
 
-        //register seralizables
+        //register serializes
         ConfigurationSerialization.registerClass(InteractionPlaceableNode.class);
         ConfigurationSerialization.registerClass(NetworkManager.class);
         ConfigurationSerialization.registerClass(NetworkValue.class);

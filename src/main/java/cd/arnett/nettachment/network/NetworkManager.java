@@ -51,8 +51,9 @@ public class NetworkManager implements ConfigurationSerializable {
             //only do something here if they just both don't have a network yet
             if(networkA == null)
             {
-                var newNetwork = new Network(UUID.randomUUID()).addNode(nodeA).addNode(nodeB);
+                var newNetwork = new Network(UUID.randomUUID()).addNodeSilently(nodeA).addNodeSilently(nodeB);
                 networks.put(newNetwork.networkID, newNetwork);
+                newNetwork.notifyOscillation();
             }
         }
         else if(networkAID == null)
@@ -120,16 +121,18 @@ public class NetworkManager implements ConfigurationSerializable {
         if(!connected)
         {
             //move all nodes finable from A to a new network
-            var newNetwork = new Network(UUID.randomUUID());
-            networks.put(newNetwork.networkID, newNetwork);
 
             if(finableFromA.size() > 1)
             {
+                var newNetwork = new Network(UUID.randomUUID());
                 finableFromA.forEach(node ->
                 {
-                    oldNetwork.removeNode(node);
-                    newNetwork.addNode(node);
+                    oldNetwork.removeNodeSilently(node);
+                    newNetwork.addNodeSilently(node);
                 });
+
+                networks.put(newNetwork.networkID, newNetwork);
+                newNetwork.notifyOscillation();
             }
             else
             {
@@ -137,7 +140,12 @@ public class NetworkManager implements ConfigurationSerializable {
                 //don't create a new network for it
                 finableFromA.forEach(oldNetwork::removeNode);
             }
+
         }
+
+        oldNetwork.notifyOscillation();
+        if(oldNetwork.getNetworkSize() <= 0)
+            networks.remove(oldNetwork.networkID);
 
     }
 
@@ -148,6 +156,7 @@ public class NetworkManager implements ConfigurationSerializable {
     {
         if(node == null)
             return;
+
         else if(!connections.nodes().contains(node))
         {
             nodes.remove(node.getID());

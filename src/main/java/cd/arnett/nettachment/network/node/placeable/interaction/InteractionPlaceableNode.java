@@ -33,6 +33,11 @@ public class InteractionPlaceableNode extends Node {
         Nettachment.saveLoadManager.ensureNetworkUpdate(placeableID);
     }
 
+    @Override
+    public void onNetworkRemoval(Network network) {
+        Nettachment.saveLoadManager.ensureNetworkRemoval(placeableID);
+    }
+
     public static InteractionPlaceableNode deserialize(Map<String, Object> serialized)
     {
         UUID id = UUID.fromString((String)serialized.get("ID"));
